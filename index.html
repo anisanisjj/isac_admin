@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم | Issac_Stor</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f4f7f6;
+            --card: #ffffff;
+            --text: #1a1a1a;
+            --border: #e0e0e0;
+            --accent: #000000;
+            --danger: #dc3545;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .admin-card {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        h2 { text-align: center; margin-top: 0; font-weight: 700; }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 700; font-size: 0.9rem; }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-family: 'Cairo', sans-serif;
+            transition: 0.3s;
+        }
+
+        .upload-area {
+            border: 2px dashed #ccc;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        
+        #preview-img {
+            width: 100%;
+            max-height: 200px;
+            object-fit: contain;
+            display: none;
+            margin-top: 10px;
+            border-radius: 8px;
+        }
+
+        .price-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .discount-badge {
+            display: block;
+            text-align: center;
+            color: var(--danger);
+            font-weight: bold;
+            height: 20px;
+            margin-bottom: 15px;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 15px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn-submit:disabled { background: #ccc; cursor: not-allowed; }
+
+        .stock-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        .stock-info { display: flex; align-items: center; gap: 10px; }
+        .stock-img { width: 50px; height: 50px; object-fit: cover; border-radius: 5px; }
+        .btn-delete {
+            background: var(--danger);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="admin-card">
+        <h2>➕ إضافة منتج جديد</h2>
+        
+        <div class="form-group">
+            <div class="upload-area" onclick="document.getElementById('p-img').click()">
+                📸 اضغط هنا لرفع صورة المنتج
+            </div>
+            <input type="file" id="p-img" accept="image/*" hidden onchange="previewImage(event)">
+            <img id="preview-img" alt="معاينة">
+        </div>
+
+        <div class="form-group">
+            <label>اسم المنتج</label>
+            <input type="text" id="p-name" placeholder="مثال: تيشرت ريال مدريد كلاسيك">
+        </div>
+
+        <div class="form-group">
+            <label>التصنيف (النوع)</label>
+            <select id="p-type">
+                <option value="">-- اختر التصنيف --</option>
+                <option value="قبعات">قبعات (كاسكيطا)</option>
+                <option value="سراويل">سراويل (سروال)</option>
+                <option value="أساور">أساور (براصلي)</option>
+                <option value="نظارات">نظارات (نواضر)</option>
+                <option value="محافظ">محافظ (بورتفاي)</option>
+                <option value="ساعات">ساعات (سوايع)</option>
+                <option value="أطقم ملابس">أطقم ملابس (اون صومبل)</option>
+                <option value="قمصان">قمصان (تيشرت)</option>
+                <option value="أحذية رياضية">أحذية رياضية (باسكيت)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>الوصف والتفاصيل</label>
+            <textarea id="p-desc" rows="3" placeholder="اكتب تفاصيل المنتج..."></textarea>
+        </div>
+
+        <div class="price-grid">
+            <div class="form-group">
+                <label>السعر القديم (دج)</label>
+                <input type="number" id="p-old" placeholder="مثال: 3500" oninput="calculateDiscount()">
+            </div>
+            <div class="form-group">
+                <label>السعر الجديد (دج)</label>
+                <input type="number" id="p-new" placeholder="مثال: 2500" oninput="calculateDiscount()">
+            </div>
+        </div>
+
+        <span id="discount-calc" class="discount-badge"></span>
+
+        <button id="submitBtn" class="btn-submit" onclick="saveProduct()">نشر المنتج في المتجر</button>
+    </div>
+
+    <div class="admin-card">
+        <h2>📦 المنتجات الحالية بالمخزون</h2>
+        <div id="stock-list">جاري التحميل...</div>
+    </div>
+</div>
+
+<script>
+    // إعدادات Supabase
+    const SUPABASE_URL = "https://dgryqboeoeijwnqxvcxj.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncnlxYm9lb2VpanducXh2Y3hqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE2MjgyOTcsImV4cCI6MjA4NzIwNDI5N30.lKA0M6HEh6xC3EU1JeCF_8pJkfPgoxqwBDuh5lPHS8A";
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentImageBase64 = "";
+
+    function previewImage(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentImageBase64 = e.target.result;
+                const imgEl = document.getElementById('preview-img');
+                imgEl.src = currentImageBase64;
+                imgEl.style.display = 'block';
+            }
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function calculateDiscount() {
+        const oldP = parseFloat(document.getElementById('p-old').value);
+        const newP = parseFloat(document.getElementById('p-new').value);
+        const badge = document.getElementById('discount-calc');
+        if (oldP && newP && oldP > newP) {
+            const discount = Math.round(((oldP - newP) / oldP) * 100);
+            badge.innerText = `🔥 سيتم عرض خصم: -${discount}%`;
+            return discount;
+        }
+        badge.innerText = ""; return 0;
+    }
+
+    // حفظ في Supabase
+    async function saveProduct() {
+        const btn = document.getElementById('submitBtn');
+        const name = document.getElementById('p-name').value;
+        const type = document.getElementById('p-type').value;
+        const desc = document.getElementById('p-desc').value;
+        const oldP = document.getElementById('p-old').value;
+        const newP = document.getElementById('p-new').value;
+        const discount = calculateDiscount();
+
+        if (!name || !newP || !type || !currentImageBase64) {
+            alert("⚠️ يرجى ملء البيانات الأساسية!"); return;
+        }
+
+        btn.disabled = true;
+        btn.innerText = "جاري النشر...";
+
+        const { error } = await _supabase
+            .from('products')
+            .insert([{ 
+                name, type, desc, 
+                oldP: oldP || null, 
+                newP, discount, 
+                img: currentImageBase64 
+            }]);
+
+        if (error) {
+            alert("خطأ أثناء الحفظ: " + error.message);
+        } else {
+            alert("✅ تم نشر المنتج بنجاح!");
+            location.reload();
+        }
+        btn.disabled = false;
+        btn.innerText = "نشر المنتج في المتجر";
+    }
+
+    // جلب من Supabase
+    async function renderStock() {
+        const { data: products, error } = await _supabase
+            .from('products')
+            .select('*')
+            .order('id', { ascending: false });
+
+        const stockList = document.getElementById('stock-list');
+        if (error) { stockList.innerHTML = "فشل التحميل."; return; }
+
+        if (products.length === 0) {
+            stockList.innerHTML = '<p style="text-align:center;">لا توجد منتجات.</p>';
+            return;
+        }
+
+        stockList.innerHTML = products.map(p => `
+            <div class="stock-item">
+                <div class="stock-info">
+                    <img src="${p.img}" class="stock-img">
+                    <div>
+                        <div style="font-weight:bold;">${p.name}</div>
+                        <div style="font-size:0.8rem; color:#777;">${p.newP} دج</div>
+                    </div>
+                </div>
+                <button class="btn-delete" onclick="deleteProduct(${p.id})">حذف</button>
+            </div>
+        `).join('');
+    }
+
+    // حذف من Supabase
+    async function deleteProduct(id) {
+        if (confirm("هل تريد حذف هذا المنتج؟")) {
+            const { error } = await _supabase
+                .from('products')
+                .delete()
+                .eq('id', id);
+
+            if (error) alert("فشل الحذف");
+            else renderStock();
+        }
+    }
+
+    renderStock();
+</script>
+</body>
+</html>
